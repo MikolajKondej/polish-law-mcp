@@ -61,6 +61,51 @@ Two ways to read the data:
 | `POLISH_LAW_REPO`, `POLISH_LAW_REF` | repository (`owner/name`) and branch for HTTP mode; defaults `MikolajKondej/polish-law`, `main` |
 | `POLISH_LAW_KINDS` | comma-separated kinds for HTTP mode; default `unified` |
 
+### Connecting to AI clients
+
+The server speaks MCP over **stdio**: the client starts `polish-law-mcp` as a local process. Install it first
+(`pip install git+https://github.com/MikolajKondej/polish-law-mcp`) and use the full path to the executable if it
+is not on `PATH` (for a virtualenv: `.venv/Scripts/polish-law-mcp.exe` on Windows, `.venv/bin/polish-law-mcp`
+elsewhere). Add `"env": { "POLISH_LAW_DATA_DIR": "..." }` (JSON) or the equivalent to use a local clone. Restart
+the client after changing its configuration.
+
+**Anthropic / Claude**
+
+* *Claude Code (CLI and the Code tab of the desktop app):*
+  `claude mcp add --scope user polish-law -- polish-law-mcp`, then `claude mcp list` should show it as Connected.
+  With a local clone: `claude mcp add --scope user -e POLISH_LAW_DATA_DIR=/path/to/polish-law polish-law -- polish-law-mcp`.
+* *Claude Desktop (chat):* edit `claude_desktop_config.json` (Settings > Developer > Edit Config; on Windows
+  `%APPDATA%\Claude\`) and add the snippet shown above, then quit and reopen the app.
+
+**OpenAI**
+
+* *Codex CLI:* add to `~/.codex/config.toml`:
+  ```toml
+  [mcp_servers.polish-law]
+  command = "polish-law-mcp"
+  ```
+* *OpenAI Agents SDK (Python):* use the stdio transport:
+  ```python
+  from agents.mcp import MCPServerStdio
+  server = MCPServerStdio(params={"command": "polish-law-mcp"})
+  ```
+* *ChatGPT (web/app connectors) and the Responses API `mcp` tool* only talk to **remote** MCP servers over HTTPS, so
+  they cannot start this stdio server. You would have to host it behind a public streamable-HTTP endpoint
+  (for example run it with an MCP stdio-to-HTTP gateway). This repository does not provide that.
+
+**Google Gemini**
+
+* *Gemini CLI:* add to `~/.gemini/settings.json` (or `.gemini/settings.json` in a project):
+  ```json
+  { "mcpServers": { "polish-law": { "command": "polish-law-mcp" } } }
+  ```
+  Use `/mcp` inside Gemini CLI to check that it is connected.
+* *Gemini API / Google AI Studio:* the Python and JS SDKs accept an MCP client session (stdio) as a tool; the
+  Gemini web app does not load local MCP servers.
+
+Client menus and file locations change between versions: if something differs, follow the client's own MCP
+documentation and use the same command (`polish-law-mcp`, no arguments).
+
 ### Tests
 
 ```bash
@@ -107,5 +152,26 @@ Konfiguracja klienta MCP: `{ "mcpServers": { "polish-law": { "command": "polish-
 Domyślnie serwer pobiera pliki przez HTTP z GitHuba (wyszukiwanie w treści działa w obrębie jednego aktu).
 Żeby przeszukiwać wszystkie akty naraz (ok. 10 s), sklonuj `polish-law` i ustaw `POLISH_LAW_DATA_DIR`.
 Zmienne: `POLISH_LAW_DATA_DIR`, `POLISH_LAW_REPO`, `POLISH_LAW_REF`, `POLISH_LAW_KINDS` (opis wyżej).
+
+### Podłączanie do klientów AI
+
+Serwer mówi po MCP przez **stdio**: klient uruchamia `polish-law-mcp` jako lokalny proces. Najpierw zainstaluj
+pakiet i, jeśli program nie jest w `PATH`, podaj pełną ścieżkę (venv: `.venv\Scripts\polish-law-mcp.exe` w Windows,
+`.venv/bin/polish-law-mcp` gdzie indziej). Lokalny klon włączysz zmienną `POLISH_LAW_DATA_DIR` (w JSON: `"env"`).
+Po zmianie konfiguracji zrestartuj klienta.
+
+* **Claude Code** (CLI i zakładka Code w aplikacji): `claude mcp add --scope user polish-law -- polish-law-mcp`,
+  potem `claude mcp list`.
+* **Claude Desktop (czat):** w `claude_desktop_config.json` (Ustawienia > Developer > Edit Config; Windows:
+  `%APPDATA%\Claude\`) dodaj wpis `mcpServers` z sekcji „Install and use”, zamknij i otwórz aplikację.
+* **OpenAI Codex CLI:** w `~/.codex/config.toml` sekcja `[mcp_servers.polish-law]` z `command = "polish-law-mcp"`.
+  **Agents SDK:** `MCPServerStdio(params={"command": "polish-law-mcp"})`. **ChatGPT (konektory) i narzędzie `mcp`
+  w Responses API** łączą się tylko ze **zdalnymi** serwerami MCP przez HTTPS, więc tego serwera stdio nie uruchomią;
+  trzeba by go wystawić publicznie przez bramkę stdio→HTTP (to repozytorium jej nie zawiera).
+* **Gemini CLI:** w `~/.gemini/settings.json` ten sam wpis `mcpServers`; sprawdź poleceniem `/mcp`.
+  Aplikacja webowa Gemini nie ładuje lokalnych serwerów MCP.
+
+Menu i ścieżki plików zmieniają się między wersjami; w razie różnic użyj dokumentacji MCP danego klienta i tego
+samego polecenia (`polish-law-mcp`, bez argumentów).
 
 Licencja kodu: [Apache 2.0](LICENSE). Teksty: CC0 (zob. polish-law).
