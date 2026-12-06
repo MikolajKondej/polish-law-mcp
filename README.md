@@ -61,6 +61,65 @@ Two ways to read the data:
 | `POLISH_LAW_REPO`, `POLISH_LAW_REF` | repository (`owner/name`) and branch for HTTP mode; defaults `MikolajKondej/polish-law`, `main` |
 | `POLISH_LAW_KINDS` | comma-separated kinds for HTTP mode; default `unified` |
 
+### Connect to an AI client
+
+The server speaks MCP over **stdio** by default (the client starts it), and over **Streamable HTTP** with
+`polish-law-mcp --http` (serves `http://127.0.0.1:8000/mcp`; add `--host` / `--port` to change). In the examples below
+`polish-law-mcp` is the command installed by `pip` (use its full path if it is not on `PATH`, e.g.
+`.venv/bin/polish-law-mcp` or `.venv\Scripts\polish-law-mcp.exe`). To pass the local data clone, add
+`POLISH_LAW_DATA_DIR` as an environment variable in the client's config.
+
+**Claude**
+
+* *Claude Code:* `claude mcp add --scope user polish-law -- polish-law-mcp`, then `claude mcp list`.
+  With local data: `claude mcp add --scope user -e POLISH_LAW_DATA_DIR=/path/to/polish-law polish-law -- polish-law-mcp`.
+* *Claude Desktop:* add to `claude_desktop_config.json` (Settings → Developer → Edit Config), then quit and restart the app:
+
+  ```json
+  { "mcpServers": { "polish-law": { "command": "polish-law-mcp" } } }
+  ```
+* *claude.ai (web, mobile):* only remote servers can be added as a custom connector, so run `--http` somewhere
+  reachable from the internet and give the `/mcp` URL (see the warning below).
+
+**OpenAI**
+
+* *Codex CLI:* `codex mcp add polish-law -- polish-law-mcp`, or in `~/.codex/config.toml`:
+
+  ```toml
+  [mcp_servers.polish-law]
+  command = "polish-law-mcp"
+  ```
+* *Responses API* talks to **remote** MCP servers only (Streamable HTTP or SSE), so the server must be reachable by URL:
+
+  ```python
+  from openai import OpenAI
+  resp = OpenAI().responses.create(
+      model="<a model of your choice>",
+      tools=[{"type": "mcp", "server_label": "polish_law",
+              "server_url": "https://YOUR-HOST/mcp", "require_approval": "never"}],
+      input="What does art. 15 ust. 1 of the CIT act say?",
+  )
+  print(resp.output_text)
+  ```
+  A local server can be exposed through a tunnel; see OpenAI's
+  [MCP guide](https://developers.openai.com/api/docs/guides/tools-connectors-mcp). ChatGPT uses remote servers
+  the same way, through its connector settings.
+
+**Gemini**
+
+* *Gemini CLI:* `gemini mcp add --scope user polish-law polish-law-mcp`, or in `~/.gemini/settings.json`:
+
+  ```json
+  { "mcpServers": { "polish-law": { "command": "polish-law-mcp" } } }
+  ```
+  Check with `/mcp` inside the CLI. See the [Gemini CLI MCP docs](https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/mcp-server.md).
+
+> **Warning for `--http`.** The server has no authentication. Bound to `127.0.0.1` (default) only your machine can reach it;
+> if you expose it to the internet, put it behind a tunnel or proxy that adds access control. The data is public, but
+> an open endpoint can be used by anyone and costs you bandwidth.
+
+Client interfaces change often; if a command above no longer works, the client's own MCP documentation wins.
+
 ### Tests
 
 ```bash
@@ -107,5 +166,29 @@ Konfiguracja klienta MCP: `{ "mcpServers": { "polish-law": { "command": "polish-
 Domyślnie serwer pobiera pliki przez HTTP z GitHuba (wyszukiwanie w treści działa w obrębie jednego aktu).
 Żeby przeszukiwać wszystkie akty naraz (ok. 10 s), sklonuj `polish-law` i ustaw `POLISH_LAW_DATA_DIR`.
 Zmienne: `POLISH_LAW_DATA_DIR`, `POLISH_LAW_REPO`, `POLISH_LAW_REF`, `POLISH_LAW_KINDS` (opis wyżej).
+
+### Podłączenie do klienta AI
+
+Serwer domyślnie mówi MCP przez **stdio** (klient sam go uruchamia), a przez **Streamable HTTP** po `polish-law-mcp --http`
+(adres `http://127.0.0.1:8000/mcp`, zmiana: `--host`, `--port`). Poniżej `polish-law-mcp` to polecenie zainstalowane przez
+`pip`; jeśli nie ma go w `PATH`, podaj pełną ścieżkę (np. `.venv\Scripts\polish-law-mcp.exe`). Lokalny klon danych
+przekazujesz zmienną środowiskową `POLISH_LAW_DATA_DIR` w konfiguracji klienta.
+
+* **Claude Code:** `claude mcp add --scope user polish-law -- polish-law-mcp`, sprawdzenie: `claude mcp list`.
+* **Claude Desktop:** wpis `{ "mcpServers": { "polish-law": { "command": "polish-law-mcp" } } }` w
+  `claude_desktop_config.json` (Ustawienia → Developer → Edit Config), potem pełny restart aplikacji.
+* **claude.ai (web, telefon):** tylko serwery zdalne. Uruchom `--http` pod adresem dostępnym z internetu i podaj URL `/mcp`.
+* **OpenAI Codex CLI:** `codex mcp add polish-law -- polish-law-mcp` albo tabela `[mcp_servers.polish-law]` z
+  `command = "polish-law-mcp"` w `~/.codex/config.toml`.
+* **OpenAI API (Responses) i ChatGPT:** tylko serwery zdalne (Streamable HTTP lub SSE): narzędzie
+  `{"type": "mcp", "server_label": "polish_law", "server_url": "https://TWOJ-HOST/mcp"}`; lokalny serwer można
+  udostępnić przez tunel ([dokumentacja OpenAI](https://developers.openai.com/api/docs/guides/tools-connectors-mcp)).
+* **Gemini CLI:** `gemini mcp add --scope user polish-law polish-law-mcp` albo wpis `mcpServers` w
+  `~/.gemini/settings.json` (jak wyżej); sprawdzenie: `/mcp` w CLI
+  ([dokumentacja](https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/mcp-server.md)).
+
+**Uwaga do `--http`:** serwer nie ma uwierzytelniania. Na `127.0.0.1` (domyślnie) widzi go tylko Twój komputer; wystawiając
+go do internetu, użyj tunelu albo proxy z kontrolą dostępu. Interfejsy klientów zmieniają się często: jeśli polecenie
+przestało działać, obowiązuje dokumentacja klienta.
 
 Licencja kodu: [Apache 2.0](LICENSE). Teksty: CC0 (zob. polish-law).

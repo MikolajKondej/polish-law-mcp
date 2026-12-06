@@ -121,3 +121,10 @@ def test_units_with_unicode_line_separators_inside_text_still_parse(tmp_path):
     (tmp_path / "unified" / "indeks" / "akty.json").write_text(json.dumps({"akty": [{**ENTRY, "jednostki": "akty/X/j.jsonl"}]}))
     (tmp_path / "unified" / "akty" / "X" / "j.jsonl").write_text(json.dumps({"id": "a", "cytat": "art. 1", "tekst": "a b"}, ensure_ascii=False) + "\n", encoding="utf-8")
     assert Corpus(LocalSource(tmp_path)).units("unified", "DU/1992/86")[0]["tekst"] == "a b"
+
+
+def test_the_http_flag_is_accepted_by_the_command_line(monkeypatch):
+    seen = {}
+    monkeypatch.setattr(server.mcp, "run", lambda *a, **k: seen.update(args=a, kwargs=k))
+    server.main(["--http", "--port", "9123"])
+    assert seen["args"] == ("streamable-http",)

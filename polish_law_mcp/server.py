@@ -10,8 +10,10 @@ from .data import DISCLAIMER, Corpus, DataError, fold, normalize_citation, sourc
 
 try:  # mcp 2.x renamed FastMCP
     from mcp.server.mcpserver import MCPServer as _Server
+    _MCP_V2 = True
 except ImportError:  # mcp 1.x
     from mcp.server.fastmcp import FastMCP as _Server
+    _MCP_V2 = False
 
 INSTRUCTIONS = (
     "Search and read Polish statutes (teksty ujednolicone) from the public polish-law data repository. "
@@ -177,8 +179,22 @@ def search_provisions(query: str, act_id: str | None = None, kind: str = "unifie
     return _wrap({"obciete": False, "trafienia": hits})
 
 
-def main() -> None:
-    mcp.run()
+def main(argv: list[str] | None = None) -> None:
+    """Default is stdio (the client starts the process). --http serves Streamable HTTP for remote clients."""
+    import argparse
+
+    parser = argparse.ArgumentParser(prog="polish-law-mcp", description="MCP server for the polish-law texts.")
+    parser.add_argument("--http", action="store_true", help="serve Streamable HTTP at /mcp instead of stdio")
+    parser.add_argument("--host", default="127.0.0.1", help="address for --http (default 127.0.0.1: local only)")
+    parser.add_argument("--port", type=int, default=8000, help="port for --http (default 8000)")
+    args = parser.parse_args(argv)
+    if not args.http:
+        mcp.run()
+    elif _MCP_V2:  # mcp 2.x passes host and port to the transport
+        mcp.run("streamable-http", host=args.host, port=args.port)
+    else:  # mcp 1.x keeps them in settings
+        mcp.settings.host, mcp.settings.port = args.host, args.port
+        mcp.run("streamable-http")
 
 
 if __name__ == "__main__":
